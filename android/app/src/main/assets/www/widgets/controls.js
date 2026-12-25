@@ -53,7 +53,9 @@ const button = (label, click, name = label, locked = () => false) => {
 };
 const selectedPlayer = (data, options) => {
   const chosen = options.player || store.get('control-player', '');
-  return data.media?.find(p => p.id === chosen) || (!options.player ? data.media?.[0] : null);
+  const selected = chosen && data.media?.find(p => p.id === chosen);
+  if (options.player || selected) return selected || null;
+  return data.media?.find(p => p.playing) || data.media?.[0];
 };
 function reconcile(root, nodes) {
   nodes.forEach((node, index) => { if (root.children[index] !== node) root.insertBefore(node, root.children[index] || null); });
@@ -546,17 +548,25 @@ function mediaView(box, options, mode, heading) {
   let current = null;
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
   const controls = h('div', 'deck-toolbar'); box.append(controls);
-  let seek = null, shuffle = null, repeat = null;
+  let seek = null, shuffle = null, repeat = null, playPause = null;
   if (mode === 'seek') { seek = slider(tp('Playback position'), value => call('seek', value)); box.append(seek.input, seek.number); }
   else if (mode === 'modes') {
     shuffle = button(tp('Shuffle'), () => call('shuffle', current.shuffle ? 0 : 1));
     repeat = button(tp('Repeat'), () => call('repeat', current.repeat === 'None' ? 1 : current.repeat === 'Track' ? 2 : 0));
     controls.append(shuffle, repeat);
-  } else controls.append(button(icon('skip-back'), () => call('prev'), tp('Previous track')), button(icon('play'), () => call('playpause'), tp('Play or pause')), button(icon('skip-forward'), () => call('next'), tp('Next track')));
+  } else {
+    playPause = button(icon('play'), () => call('playpause'), tp('Play or pause'));
+    controls.append(button(icon('skip-back'), () => call('prev'), tp('Previous track')), playPause,
+      button(icon('skip-forward'), () => call('next'), tp('Next track')));
+  }
   const render = data => {
     latest = data;
     current = selectedPlayer(data, options);
     renderSources?.(data.media || [], current);
+    if (playPause && playPause.dataset.playing !== String(!!current?.playing)) {
+      playPause.dataset.playing = String(!!current?.playing);
+      playPause.replaceChildren(icon(current?.playing ? 'pause' : 'play'));
+    }
     showTitle(current?.title || t('w.noMediaSelected')); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
