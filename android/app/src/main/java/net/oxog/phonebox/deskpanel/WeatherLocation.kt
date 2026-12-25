@@ -17,7 +17,7 @@ import org.json.JSONObject
 import kotlin.math.round
 
 /** One foreground network fix per forecast refresh. Never write a position to disk. */
-internal class WeatherLocation(private val activity: Activity, private val changed: () -> Unit) {
+internal class WeatherLocation(private val activity: Activity, private val label: () -> String, private val changed: () -> Unit) {
     private val prefs = activity.getSharedPreferences("panel-ui", Context.MODE_PRIVATE)
     private val manager = activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val handler = Handler(Looper.getMainLooper())
@@ -36,6 +36,7 @@ internal class WeatherLocation(private val activity: Activity, private val chang
         }
         prefs.edit().putBoolean("localWeather", on).apply()
         pause()
+        fix = ""
         changed()
     }
 
@@ -53,10 +54,10 @@ internal class WeatherLocation(private val activity: Activity, private val chang
         pending = null
     }
 
+    /** The last place stays in memory, so the panel comes back with its forecast; [refresh] replaces or clears it. */
     fun pause() {
         stop()
         next = 0
-        fix = ""
     }
 
     @SuppressLint("MissingPermission") // enabled checks coarse permission before registering
@@ -72,7 +73,7 @@ internal class WeatherLocation(private val activity: Activity, private val chang
                 stop()
                 publish(JSONObject().put("lat", round(location.latitude * 10) / 10)
                     .put("lon", round(location.longitude * 10) / 10)
-                    .put("city", activity.getString(R.string.weather_here)).toString())
+                    .put("city", label()).toString())
             }
             override fun onProviderDisabled(provider: String) {
                 if (pending === this) timeout.run()

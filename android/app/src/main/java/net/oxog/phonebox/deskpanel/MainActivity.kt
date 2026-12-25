@@ -89,8 +89,10 @@ class MainActivity : Activity(), SensorEventListener {
     private val gitHubHost = Regex("(?=[a-z0-9.-]{1,253}\\.?(?::|$))$gitHubHostLabel(?:\\.$gitHubHostLabel)*\\.?(?::([0-9]{1,5}))?")
     private val directWifiStandbyKey = "direct-wifi-standby"
     private val panelPreferences by lazy { getSharedPreferences("panel-ui", MODE_PRIVATE) }
+    /** The switch in the open connection dialog: unticked again when the permission is refused. */
+    private var localWeatherBox: android.widget.CheckBox? = null
     private val localWeather by lazy {
-        WeatherLocation(this) {
+        WeatherLocation(this, { pairingContext().getString(R.string.weather_here) }) {
             if (resumed && hasWeb && !destroyed)
                 web.evaluateJavascript("window.onWeatherLocation?.()", null)
         }
@@ -1013,6 +1015,7 @@ class MainActivity : Activity(), SensorEventListener {
             text = context.getString(R.string.conn_local_weather)
             isChecked = localWeather.enabled
             setOnCheckedChangeListener { _, on -> localWeather.enable(on) }
+            localWeatherBox = this
         })
         body.addView(TextView(context).apply {
             text = context.getString(R.string.conn_local_weather_hint)
@@ -1376,8 +1379,10 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == WeatherLocation.REQUEST)
+        if (requestCode == WeatherLocation.REQUEST) {
             localWeather.enable(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            if (!localWeather.enabled) localWeatherBox?.isChecked = false
+        }
         if (requestCode == Dictation.PERMISSION_REQUEST)
             dictation.onPermission(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
     }
