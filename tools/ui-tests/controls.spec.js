@@ -607,13 +607,17 @@ test('media remote follows playback until a source is selected explicitly', asyn
       const response = await fetchDemo(url, init);
       if (!new URL(url, location.href).pathname.endsWith('/controls/state')) return response;
       const data = await response.json();
-      for (const player of data.media) player.playing = player.id === 'browser';
+      for (const player of data.media) player.playing = player.id === 'browser' && !window.allPaused;
       return new Response(JSON.stringify(data), { headers: response.headers });
     };
   });
   await expect(remote.locator('.deck-track')).toHaveText('Engineering session', { timeout: 10000 });
   await expect(toggle).toHaveAttribute('data-playing', 'true');
   const pause = await toggle.innerHTML();
+  // paused: play has to resume this one, not start the first in the list
+  await page.evaluate(() => { window.allPaused = true; });
+  await expect(toggle).toHaveAttribute('data-playing', 'false', { timeout: 10000 });
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
   await remote.getByRole('button', { name: 'Spotify', exact: true }).click();
   await expect(remote.locator('.deck-track')).toHaveText('Midnight Circuit');
   await expect(toggle).toHaveAttribute('data-playing', 'false');

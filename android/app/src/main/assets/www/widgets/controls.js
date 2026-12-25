@@ -51,11 +51,15 @@ const button = (label, click, name = label, locked = () => false) => {
   b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = locked(); } };
   return b;
 };
+let followed = ''; // the player shown last without a choice: it stays while it plays, and after it is paused here
 const selectedPlayer = (data, options) => {
   const chosen = options.player || store.get('control-player', '');
   const selected = chosen && data.media?.find(p => p.id === chosen);
   if (options.player || selected) return selected || null;
-  return data.media?.find(p => p.playing) || data.media?.[0];
+  const last = data.media?.find(p => p.id === followed);
+  const next = last?.playing ? last : data.media?.find(p => p.playing) || last || data.media?.[0];
+  if (next) followed = next.id;
+  return next;
 };
 function reconcile(root, nodes) {
   nodes.forEach((node, index) => { if (root.children[index] !== node) root.insertBefore(node, root.children[index] || null); });
